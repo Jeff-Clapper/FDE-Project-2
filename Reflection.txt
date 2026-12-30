@@ -1,0 +1,19 @@
+In this project I ended up using 6 of the designed patterns discussed in the course. They were the Singleton pattern, the Adapter pattern, the Observer pattern, the command pattern, the Strategy pattern, and the Decorator pattern. 
+
+Singleton Pattern:
+- This pattern made it so that there was only ever one balance throughout the entire application resulting in one cohesive service referencing a global state, aka changes in one area was reflected in all areas. This eliminated the risk of multiple balances resulting in inaccurate balance tracking. Though this pattern is useful for coordinating the entire project, it requires some extra considerations when testing. One test can impact all following tests, so it is critical that reset() and clear_observers() methods are ran prior to tests that require a clean context. 
+
+Adapter Pattern:
+- Though this pattern required an extra class with its own validations and tests, the adapter allows us to seamlessly integrate a 3rd-party source into the application without having to refactor our project accordingly. This in particular allows us to leverage multiple 3rd party sources that perform similar tasks without having to build redundancies for each specific api or service.
+
+Observer Pattern:
+- This pattern allows the user to subscribe to alerts in certain scenario's, in this case when the balance drops below a certain point. This gives the user the ability to respond without having to physically monitor the balance 24/7. Some considerations I had to work through was how to handle the scenario where the balance drops below a certain amount and stays there. I chose only to alert once until it goes above the required limit. This will reduce the noise coming from an alert, but does risk it being missed. One improvement here may be to trigger the alert once daily, or have it send an alert on a schedule X number of times, tuned by the consumer.
+
+Command Pattern:
+- This pattern allowed me to implement the recommended Undo and Redo functionality with reliability. This extra feature is helpful for managing the transactions, allowing to undo unintended changes or reapplying them. The trade-off for this pattern is that we require a history held in memory that tracks each command object. One drawback to the current implementation is that the observers see an undo as another balance change. The risk for this concern is low, but could cause unnecessary alerting should an undo/redo occur at an alerting threshold.
+
+Strategy Pattern:
+- The added flexibility for this pattern allows the user to choose a budgeting strategy that fits their preferences. The drawback here is that each strategy requires its own setup, which increases the amount of code needed to support the feature. With a small amount of options, this trade-off may be more work than it's worth, but pays off as the number of possible budgeting strategies increase.
+
+Decorator Pattern:
+- This pattern allowed me to develop the validation and the logging logic in a similar structure, but unique to each. This allows me to design features for the application without concern of having to implement them for each possible code path, preventing the number of classes needed from increasing exponentially. The trade-off here is that the order matters. With logging on the inside, rejected transactions would not be logged. Another trade-off is that Undo and redo bypass the wrappers.

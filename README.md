@@ -1,67 +1,137 @@
 # Personal Finance Manager — Design Patterns Project
 
-This project is a hands-on exercise in applying Object-Oriented Design Patterns to build a simplified personal finance manager.
-You will implement and extend starter code to add functionality such as tracking transactions, adapting external data, observing balance changes, and ensuring proper architectural patterns.
+A small finance manager that tracks income and expenses, keeps a running balance, warns when it gets low, imports freelance income, supports undo and redo, and plans budgets. It uses six object-oriented design patterns and only the Python standard library.
 
-## Getting Started
+## Getting started
 
-### Dependencies
+You need Python 3.10 or later. The project is developed and tested on Python 3.13. There is nothing to install.
 
-Make sure you have python version >= 3.10.x installed on your computer. 
-
-
-### Installation
-
-1. Clone the repo:
-
-```
-bash
-git clone https://github.com/udacity/cd14600-project-starter.git
-cd cd14600-project-starter/starter
-```
-
-2. Run the Program: 
-```
+```bash
+git clone https://github.com/Jeff-Clapper/FDE-Project-2.git
+cd FDE-Project-2/starter
 python main.py
 ```
 
+### Repositories
+
+- **Implemented version (this project):** <https://github.com/Jeff-Clapper/FDE-Project-2>
+- **Original Udacity starter code:** <https://github.com/udacity/cd14600-project-starter>
+
 ## Testing
 
-This project uses Python’s built-in unittest framework.
+Run these from the `starter` directory:
 
-To run all tests:
+```bash
+# All tests
+python -m unittest discover -v
 
-```
-python -m unittest discover
-```
-
-To run a single test file:
-```
+# One file
 python -m unittest balance/test_balance_observer.py
 ```
 
-### Break Down Tests
+The tests supplied with the starter code are unchanged and sit beside the code they cover, in `balance/` and `transaction/`. The added tests are in `tests/`.
 
-- test_balance.py → Verifies correct implementation of the Singleton Balance class.
-- test_transaction.py → Confirms transactions update balances correctly.
-- test_transaction_adapter.py → Ensures external income data is correctly adapted into Transaction objects.
-- test_balance_observer.py → Validates that low-balance alerts are triggered at the correct threshold.
+## Modules
 
-## Project Instructions
+All paths are relative to `starter/`.
 
-1. Implement Singleton Balance Class – Ensure only one balance object exists throughout the app.
-2. Complete Transaction Class – Handle income and expense transactions.
-3. Implement Adapter Pattern – Adapt external freelance income data into internal Transaction objects.
-4. Implement Observer Pattern – Create a low balance observer that triggers an alert when funds drop too low.
-5. Add Unit Tests – Write tests for all implemented functionality.
-6. Choose and Implement a Fourth Pattern – Pick one additional design pattern (e.g., Strategy, Command, Decorator, etc.) and integrate it into your project.
-7. Provide a Reflection – Add a short write-up in your repo (README or separate file) explaining your design choices.
+| Module | Purpose |
+|---|---|
+| `main.py` | Demo; creates the objects and connects them |
+| `money.py` | Parses and formats exact `Decimal` amounts |
+| `balance/balance.py` | `Balance`, the single running balance |
+| `balance/balance_observer.py` | `PrintObserver` and `LowBalanceAlertObserver` |
+| `transaction/transaction.py` | Immutable `Transaction` |
+| `transaction/transaction_category.py` | `TransactionCategory`: `INCOME` or `EXPENSE` |
+| `transaction/external_income_transaction.py` | `ExternalFreelanceIncome`, the third-party format |
+| `transaction/transaction_adapter.py` | `TransactionAdapter` |
+| `commands/command.py` | `Command` and `ApplyTransactionCommand` |
+| `commands/command_history.py` | `CommandHistory`, which handles undo and redo |
+| `processing/processor.py` | `TransactionProcessor` and the core implementation |
+| `processing/processor_decorators.py` | `ValidationDecorator` and `LoggingDecorator` |
+| `budgeting/budget_strategy.py` | The 50/30/20 and zero-based strategies |
+| `budgeting/budget_planner.py` | `BudgetPlanner`, which uses a chosen strategy |
 
-## Built With
+## Design patterns
 
-* [Python](https://www.python.org/) – Main programming language
-* [unittest](https://docs.python.org/3/library/unittest.html) – Testing framework
-* [PEP8](https://peps.python.org/pep-0008/) – Style guide for Python code
+| Pattern | Where | Why it is used | Effect |
+|---|---|---|---|
+| Singleton | `Balance` | The application must have one balance | Every part sees the same total. The shared state must be cleaned between tests |
+| Adapter | `TransactionAdapter` | Freelance data has a different shape from a `Transaction` | A change to the external format affects one class |
+| Observer | `Balance`, `IBalanceObserver` | Printing and alerts should not be part of the balance arithmetic | New reactions can be added without editing `Balance` |
+| Command | `ApplyTransactionCommand`, `CommandHistory` | Undo and redo need each change stored as an object | History works with any `Command`, and can be tested without a balance |
+| Strategy | `BudgetStrategy`, `BudgetPlanner` | Budgeting methods differ, but callers want one interface | Methods can be swapped at runtime, and new ones added separately |
+| Decorator | `ValidationDecorator`, `LoggingDecorator` | Checks and logging should not be mixed into processing | Each can be added, removed, reordered or tested alone |
+
+### Dependency injection
+
+Classes receive their collaborators through their constructors: the balance and history go to the processor, the logger to the logging decorator, the strategy to the planner, and the output function to the observers. `main.py` is the only place that connects them. Tests pass in mocks instead, so they don't need the console or, in many cases, a real balance.
+
+## Behavior and trade-offs
+
+**Amounts**
+- Amounts are stored as `Decimal`. Fractions of a cent are rejected, never silently rounded.
+- Transaction amounts must be positive. The category decides the sign.
+- The balance can go negative.
+
+**Transactions**
+- Each transaction has an ID. It is generated by default; adapted ones use `freelance-<invoice ID>`. The invoice ID and project are also kept in `metadata`.
+- IDs, descriptions and metadata do not affect equality, which compares only amount and category as the starter tests require.
+- Reusing an ID is not blocked, so the same invoice can be applied twice.
+- An invalid category is rejected when a transaction is applied, not when it is created. The starter tests require this.
+
+**Balance and observers**
+- `Balance()` and `Balance.get_instance()` return the same object and never reset it.
+- `reset()` sets the balance to zero without notifying observers or removing them. `clear_observers()` removes them. Tests use both.
+- The low-balance alert fires once when the balance goes below the threshold, and again only after the balance has recovered. A balance equal to the threshold is not low.
+- An observer that raises an error is logged and skipped, because the balance has already changed by then.
+
+**Undo and redo**
+- Undo applies the opposite transaction, so observers are notified as usual.
+- Undo or redo with nothing left raises `EmptyHistoryError`.
+- A new successful transaction clears the redo history. A failed operation leaves the history unchanged.
+
+**Processing order**
+- `LoggingDecorator` wraps `ValidationDecorator`, which wraps `CommandTransactionProcessor`. Rejected transactions are therefore logged but never reach the balance or history.
+- Each attempt is logged once, and errors are re-raised to the caller.
+- Logs contain the transaction ID and error type, but not amounts or descriptions.
+- Undo and redo go straight to `CommandHistory`, so these decorators do not log them.
+
+**Budgets**
+- 50/30/20 rounds needs and wants down to the cent, and leftover cents go to savings.
+- Zero-based allocations must add up to exactly the available budget.
+- Planning never changes the balance.
+
+**Limits**
+- Data is held in memory only, and `Balance` is not designed for use from several threads.
+
+
+## Sample output
+
+Part of the output of `python main.py`:
+
+```text
+Adding transactions...
+Balance updated: $100.00 ($100.00, Gift)
+[INFO] Transaction demo-1 processed
+Balance updated: $50.00 (-$50.00, Groceries)
+LOW BALANCE ALERT: $50.00 is below $75.00
+[INFO] Transaction demo-2 processed
+...
+Rejecting an invalid transaction...
+[WARNING] Transaction demo-5 failed: ValueError
+Rejected: Transaction category must be INCOME or EXPENSE.
+Net balance: $1,375.00
+
+Undoing the last transaction...
+Balance updated: $175.00 (-$1,200.00, Undo: Mobile App Project (invoice INV-98765))
+Redoing it...
+Balance updated: $1,375.00 ($1,200.00, Mobile App Project (invoice INV-98765))
+```
+
+## Reflection
+
+The student's reflection is in [Reflection.txt](Reflection.txt).
 
 ## License
 
